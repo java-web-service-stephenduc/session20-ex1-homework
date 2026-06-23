@@ -1,0 +1,61 @@
+### Variables
+@baseUrl = http://localhost:8080
+
+### 1. Đăng nhập thành công với tài khoản Admin
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### Lưu Access Token và Refresh Token từ phản hồi của Login
+@accessToken = {{login.response.body.accessToken}}
+@refreshToken = {{login.response.body.refreshToken}}
+
+
+### 2. Cố tình gọi API nghiệp vụ bằng Token hết hạn / không hợp lệ
+### (Ở đây chúng ta gửi kèm token bị sai/hết hạn để kiểm chứng phản hồi 401)
+GET {{baseUrl}}/api/employees/me
+Authorization: Bearer {{accessToken}}mangledTokenToShowExpiredOrInvalid
+Accept: application/json
+
+
+### 3. Sử dụng Refresh Token để xin cấp Access Token mới
+# @name refresh
+POST {{baseUrl}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### Lưu Access Token mới từ phản hồi của Refresh
+@newAccessToken = {{refresh.response.body.accessToken}}
+
+
+### 4. Gọi API nghiệp vụ thành công bằng Access Token mới nhận được
+GET {{baseUrl}}/api/employees/me
+Authorization: Bearer {{newAccessToken}}
+Accept: application/json
+
+
+### 5. Gọi API nghiệp vụ an toàn (secure data) bằng Access Token mới
+GET {{baseUrl}}/api/employees/secure-data
+Authorization: Bearer {{newAccessToken}}
+Accept: application/json
+
+
+### 6. Thực hiện Đăng xuất (Thu hồi toàn bộ Token trong database và xóa context)
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{newAccessToken}}
+Accept: application/json
+
+
+### 7. Gọi lại API nghiệp vụ bằng Access Token cũ/mới và nhận lỗi 401
+### (Vì token đã bị thu hồi trong database nên bị bộ lọc từ chối)
+GET {{baseUrl}}/api/employees/me
+Authorization: Bearer {{newAccessToken}}
+Accept: application/json
